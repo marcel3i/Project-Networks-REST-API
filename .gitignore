@@ -1,0 +1,15 @@
+# Materiały kursu (URV) – nie publikujemy ich na GitHubie
+materials/
+
+# Local working notes
+CLAUDE.md
+.claude/
+
+# Maven build output
+target/
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
