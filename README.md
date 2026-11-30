@@ -47,6 +47,20 @@ The repository uses a `ConcurrentHashMap` and an `AtomicLong` for IDs. Updates u
 - Rules about a single parking (name required, capacity must be a positive integer) live in `Parking.register`, so no invalid parking can be created.
 - "The zone must exist" needs the zone repository, so it is checked in `ParkingService` (application layer); the entity does not know about repositories.
 
+### DTOs between the domain and the API (deviation from the course examples)
+
+`restwsexample` returns the domain class `User` directly from the controller. Here controllers return small records from `presentation/dto` (`ParkingResponse`, `ZoneResponse`, `ErrorResponse`). The JSON contract of the API is then defined in one place, and the domain can change (e.g. rename `zoneId`) without breaking the clients – the WebSocket application is one of them.
+
+### Exceptions mapped to HTTP status codes
+
+Services throw domain/application exceptions and know nothing about HTTP. The presentation layer turns them into responses with JAX-RS `ExceptionMapper`s, always with a JSON body `{"error": "..."}`:
+
+| Exception | Status |
+|---|---|
+| `ParkingNotFoundException` | 404 Not Found |
+
 ### Testable time
 
 Services receive a `java.time.Clock` instead of calling `Instant.now()`, and `withAvailabilityChange` receives the change and the time as parameters. This keeps the rules deterministic in unit tests (JUnit 5), which the course examples do not include.
+
+Timestamps are `Instant`s in UTC, serialised as ISO-8601 (`2026-12-01T10:00:05Z`), so machines in different time zones agree; the browser shows them in local time. The application clock ticks in whole seconds to keep the JSON readable.

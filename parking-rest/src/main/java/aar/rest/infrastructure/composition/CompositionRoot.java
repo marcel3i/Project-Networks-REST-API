@@ -9,6 +9,7 @@ import aar.rest.infrastructure.persistence.InMemoryParkingRepository;
 import aar.rest.infrastructure.persistence.InMemoryZoneRepository;
 
 import java.time.Clock;
+import java.time.ZoneOffset;
 import java.util.List;
 
 // The single place where the application is assembled: it creates the objects,
@@ -20,7 +21,8 @@ public final class CompositionRoot {
             new Zone("CENTER", "City Centre"),
             new Zone("SOUTH", "South"));
 
-    private static final Clock clock = Clock.systemUTC();
+    // Ticks in whole seconds, so timestamps in the JSON stay short: 2026-12-01T10:00:05Z
+    private static final Clock clock = Clock.tickSeconds(ZoneOffset.UTC);
 
     private static final ZoneRepository zoneRepository = new InMemoryZoneRepository(PREDEFINED_ZONES);
     private static final ParkingRepository parkingRepository = new InMemoryParkingRepository();
