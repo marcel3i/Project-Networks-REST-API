@@ -92,7 +92,18 @@ Each application reads its settings in two layers:
 1. `src/main/resources/application.properties`, packed into the WAR. Its defaults work when everything runs on one machine.
 2. `<tomcat>/conf/parking-rest.properties` (or `parking-ws.properties`), if that file exists. Its keys override the defaults.
 
-This way a lab machine can be reconfigured without rebuilding the WAR, and a redeploy does not delete the file. A missing required value is an error with a clear message in the log; the application never falls back to a guessed default. Values are never written to the log, because one of them is the token.
+This way a lab machine can be reconfigured without rebuilding the WAR, and a redeploy does not delete the file. A missing required value stops the deployment with a clear message in Tomcat's `localhost.<date>.log` (`Missing configuration value: api.token`); the application never falls back to a guessed default. Values are never written to the log, because one of them is the token.
+
+### Availability simulation
+
+Every 5 seconds the free spaces of every parking change by a random amount between −5 and +5, kept between 0 and the capacity. The timestamp is updated even when the number does not change.
+
+- **What happens** is a use case in the application layer (`AvailabilitySimulator.runCycle`). It knows nothing about threads or timers, so it is unit-tested with a fixed clock and a seeded random generator.
+- **When it happens** is infrastructure (`AvailabilityScheduler`): a single-thread `ScheduledExecutorService` with `scheduleAtFixedRate`. A failed cycle is caught and logged; an exception that escaped would silently cancel all later runs.
+- **Lifecycle:** a `ServletContextListener` (`@WebListener`) starts the scheduler when the application is deployed and stops it when the application is undeployed. Without the stop, the thread of an old version would keep running after a redeploy (a thread and memory leak that Tomcat warns about). The listener also builds `CompositionRoot` at deploy time, so configuration errors appear immediately.
+- **Concurrency:** the cycle reads a snapshot of the catalogue and writes each parking back with `replaceIfPresent` (`computeIfPresent`). A parking created during a cycle changes in the next one, and a parking deleted during a cycle is not brought back. Only the scheduler changes the availability, so updates are never lost.
+
+The course examples have no background tasks, so this part follows the standard Java and Servlet mechanisms rather than a course pattern.
 
 ### Testable time
 

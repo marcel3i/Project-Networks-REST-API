@@ -1,5 +1,6 @@
 package aar.rest.infrastructure.composition;
 
+import aar.rest.application.AvailabilitySimulator;
 import aar.rest.application.ParkingService;
 import aar.rest.application.ZoneService;
 import aar.rest.domain.ParkingRepository;
@@ -8,10 +9,13 @@ import aar.rest.domain.ZoneRepository;
 import aar.rest.infrastructure.config.AppConfig;
 import aar.rest.infrastructure.persistence.InMemoryParkingRepository;
 import aar.rest.infrastructure.persistence.InMemoryZoneRepository;
+import aar.rest.infrastructure.scheduling.AvailabilityScheduler;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Random;
 
 // The single place where the application is assembled: it creates the objects,
 // connects their dependencies and chooses the concrete implementations.
@@ -34,6 +38,11 @@ public final class CompositionRoot {
     private static final ZoneService zoneService = new ZoneService(zoneRepository);
     private static final ParkingService parkingService =
             new ParkingService(parkingRepository, zoneRepository, clock);
+
+    // The assignment fixes the period: availability changes every 5 seconds
+    private static final Duration SIMULATION_PERIOD = Duration.ofSeconds(5);
+    private static final AvailabilityScheduler availabilityScheduler = new AvailabilityScheduler(
+            new AvailabilitySimulator(parkingRepository, clock, new Random()), SIMULATION_PERIOD);
 
     static {
         initializeData();
@@ -67,5 +76,9 @@ public final class CompositionRoot {
 
     public static String getApiToken() {
         return apiToken;
+    }
+
+    public static AvailabilityScheduler getAvailabilityScheduler() {
+        return availabilityScheduler;
     }
 }
