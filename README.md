@@ -6,7 +6,7 @@ Práctica 2 – WebSockets + REST API (Arquitecturas para Aplicaciones en Red, U
 
 | Name | Email |
 |---|---|
-| Marceli Kitlowski | `<email>` |
+| Marceli Kitlowski | `marceli.kitlowski@estudiants.urv.cat` |
 
 ## Architecture overview
 
