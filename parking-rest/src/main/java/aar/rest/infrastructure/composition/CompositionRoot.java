@@ -5,6 +5,7 @@ import aar.rest.application.ZoneService;
 import aar.rest.domain.ParkingRepository;
 import aar.rest.domain.Zone;
 import aar.rest.domain.ZoneRepository;
+import aar.rest.infrastructure.config.AppConfig;
 import aar.rest.infrastructure.persistence.InMemoryParkingRepository;
 import aar.rest.infrastructure.persistence.InMemoryZoneRepository;
 
@@ -20,6 +21,9 @@ public final class CompositionRoot {
             new Zone("NORTH", "North"),
             new Zone("CENTER", "City Centre"),
             new Zone("SOUTH", "South"));
+
+    private static final AppConfig config = AppConfig.load("parking-rest.properties");
+    private static final String apiToken = config.getRequired("api.token");
 
     // Ticks in whole seconds, so timestamps in the JSON stay short: 2026-12-01T10:00:05Z
     private static final Clock clock = Clock.tickSeconds(ZoneOffset.UTC);
@@ -59,5 +63,9 @@ public final class CompositionRoot {
 
     public static ParkingService getParkingService() {
         return parkingService;
+    }
+
+    public static String getApiToken() {
+        return apiToken;
     }
 }

@@ -76,6 +76,24 @@ Jersey always picks the most specific mapper, so the catch-all 500 mapper never 
 
 The course example declares `version="10"` (the Jakarta EE version), which Tomcat reports as unknown. Tomcat 10.1 implements Servlet 6.0, so both applications declare `version="6.0"` with the matching schema.
 
+### Application token
+
+Every call to the API must send the preconfigured token as `Authorization: Bearer <token>`, the token-based scheme from class. The token is opaque: the assignment rules out JWT and OAuth, and only the WebSocket application's backend knows it, so it never reaches a browser.
+
+- One JAX-RS `ContainerRequestFilter` (`ApiTokenFilter`) checks all requests, so no controller can forget the check.
+- A missing or wrong token gets `401 Unauthorized` with `WWW-Authenticate: Bearer` and the usual `{"error": "..."}` body.
+- The filter is `@PreMatching`: it runs before Jersey looks for the resource. Without a valid token, an unknown path or a wrong method also gets 401, so the API does not reveal what exists.
+- Tokens are compared with `MessageDigest.isEqual`, which takes the same time wherever the first difference is, so response times do not help to guess the token.
+
+### Configuration
+
+Each application reads its settings in two layers:
+
+1. `src/main/resources/application.properties`, packed into the WAR. Its defaults work when everything runs on one machine.
+2. `<tomcat>/conf/parking-rest.properties` (or `parking-ws.properties`), if that file exists. Its keys override the defaults.
+
+This way a lab machine can be reconfigured without rebuilding the WAR, and a redeploy does not delete the file. A missing required value is an error with a clear message in the log; the application never falls back to a guessed default. Values are never written to the log, because one of them is the token.
+
 ### Testable time
 
 Services receive a `java.time.Clock` instead of calling `Instant.now()`, and `withAvailabilityChange` receives the change and the time as parameters. This keeps the rules deterministic in unit tests (JUnit 5), which the course examples do not include.
