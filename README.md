@@ -110,3 +110,11 @@ The course examples have no background tasks, so this part follows the standard 
 Services receive a `java.time.Clock` instead of calling `Instant.now()`, and `withAvailabilityChange` receives the change and the time as parameters. This keeps the rules deterministic in unit tests (JUnit 5), which the course examples do not include.
 
 Timestamps are `Instant`s in UTC, serialised as ISO-8601 (`2026-12-01T10:00:05Z`), so machines in different time zones agree; the browser shows them in local time. The application clock ticks in whole seconds to keep the JSON readable.
+
+### Postman collection
+
+`postman/parking-rest.postman_collection.json` covers every operation of the API (import it in Postman with *Import*):
+
+- **Collection variables** `baseUrl` and `token`: on another machine only these two values change.
+- **Bearer auth on the collection**, inherited by every request; the *Authentication* folder overrides it to check the 401 answers.
+- **Tests on every request** (expected status, `Location` header, spaces within capacity, `WWW-Authenticate`), plus one collection-level test that every error has the `{"error": "..."}` body. The whole collection can be run with the *Collection Runner*: *Parkings* registers a parking, reads it, deletes it and checks it is gone.

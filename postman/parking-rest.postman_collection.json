@@ -1,0 +1,833 @@
+{
+  "info": {
+    "name": "Parking REST API",
+    "description": "Requests for the parking-rest service (Práctica 2).\n\nSet the collection variables before running:\n- `baseUrl`: address of the REST service, e.g. `http://192.168.1.20:8080/parking-rest/api`\n- `token`: the application token (`api.token` in the service configuration)\n\nEvery request inherits `Authorization: Bearer {{token}}` from the collection, except the ones in *Authentication*, which test the 401 answers.\n\nThe folders can be run in order with the Collection Runner: *Parkings* creates a parking, reads it, deletes it and checks it is gone.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/parking-rest/api"
+    },
+    {
+      "key": "token",
+      "value": "parking-demo-token-2026"
+    },
+    {
+      "key": "createdId",
+      "value": ""
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Runs after every request: every error answer has the same JSON shape",
+          "if (pm.response.code >= 400) {",
+          "    pm.test(\"Error body is {\\\"error\\\": ...}\", () => {",
+          "        pm.expect(pm.response.json().error).to.be.a('string');",
+          "    });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Zones",
+      "item": [
+        {
+          "name": "List zones",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"At least two zones\", () => pm.expect(pm.response.json().length).to.be.at.least(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/zones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "zones"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Parkings",
+      "item": [
+        {
+          "name": "List parkings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Spaces between 0 and capacity\", () => {",
+                  "    pm.response.json().forEach(p => {",
+                  "        pm.expect(p.availableSpaces).to.be.within(0, p.capacity);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/parkings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Register parking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const parking = pm.response.json();",
+                  "pm.test(\"Location points to the new parking\", () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.match(new RegExp('/parkings/' + parking.id + '$'));",
+                  "});",
+                  "pm.test(\"Starts with all spaces available\", () => pm.expect(parking.availableSpaces).to.eql(parking.capacity));",
+                  "pm.collectionVariables.set('createdId', parking.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/parkings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Postman Test Parking\",\n    \"zone\": \"SOUTH\",\n    \"capacity\": 50\n}"
+            }
+          }
+        },
+        {
+          "name": "Get registered parking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Same parking\", () => pm.expect(pm.response.json().name).to.eql(\"Postman Test Parking\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/parkings/{{createdId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings",
+                "{{createdId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete registered parking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/parkings/{{createdId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings",
+                "{{createdId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get deleted parking (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/parkings/{{createdId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings",
+                "{{createdId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete deleted parking (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/parkings/{{createdId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings",
+                "{{createdId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid requests",
+      "item": [
+        {
+          "name": "Blank name (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/parkings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"  \", \"zone\": \"SOUTH\", \"capacity\": 50}"
+            }
+          }
+        },
+        {
+          "name": "Unknown zone (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/parkings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Mars Base\", \"zone\": \"MARS\", \"capacity\": 50}"
+            }
+          }
+        },
+        {
+          "name": "Capacity zero (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/parkings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Empty\", \"zone\": \"SOUTH\", \"capacity\": 0}"
+            }
+          }
+        },
+        {
+          "name": "Capacity not whole (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/parkings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Half\", \"zone\": \"SOUTH\", \"capacity\": 12.5}"
+            }
+          }
+        },
+        {
+          "name": "Capacity missing (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/parkings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"No capacity\", \"zone\": \"SOUTH\"}"
+            }
+          }
+        },
+        {
+          "name": "Capacity not a number (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/parkings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Text\", \"zone\": \"SOUTH\", \"capacity\": \"abc\"}"
+            }
+          }
+        },
+        {
+          "name": "Broken JSON (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/parkings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Broken\", \"zone\": "
+            }
+          }
+        },
+        {
+          "name": "Body not JSON (415)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 415\", () => pm.response.to.have.status(415));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/parkings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "name=Port&zone=SOUTH&capacity=50"
+            }
+          }
+        },
+        {
+          "name": "Unknown parking (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/parkings/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings",
+                "999999"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Id not a number (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/parkings/abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings",
+                "abc"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Method not allowed (405)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 405\", () => pm.response.to.have.status(405));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/parkings/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings",
+                "1"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"X\"}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "No token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Asks for a Bearer token\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.eql(\"Bearer\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/parkings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Wrong token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/parkings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "wrong-token",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Register without token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/parkings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Intruder\", \"zone\": \"SOUTH\", \"capacity\": 10}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Delete without token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/parkings/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parkings",
+                "1"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Unknown path without token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/nothing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "nothing"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
