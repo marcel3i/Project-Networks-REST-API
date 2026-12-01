@@ -2,9 +2,142 @@ body {
     font-family: Arial, Helvetica, sans-serif;
     background-color: #f4f4f4;
     color: #222;
+    margin: 0;
 }
 
 .wrapper {
     max-width: 900px;
     margin: 0 auto;
+    padding: 0 16px 32px;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+}
+
+.status {
+    color: #555;
+}
+
+.hint {
+    color: #777;
+    font-size: 0.9em;
+    font-weight: normal;
+}
+
+.banner {
+    background-color: #fdecea;
+    border: 1px solid #e0a19b;
+    color: #8a1f17;
+    padding: 10px 14px;
+    border-radius: 4px;
+    margin-bottom: 16px;
+}
+
+.banner.warning {
+    background-color: #fff6db;
+    border-color: #e6c665;
+    color: #6b5000;
+}
+
+/* Zone selection */
+.zone-buttons {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+button {
+    font: inherit;
+    padding: 6px 14px;
+    border: 1px solid #2f6db5;
+    border-radius: 4px;
+    background-color: #2f6db5;
+    color: #fff;
+    cursor: pointer;
+}
+
+button:hover {
+    background-color: #24588f;
+}
+
+button.secondary {
+    background-color: #fff;
+    color: #2f6db5;
+}
+
+.zone-buttons button {
+    padding: 12px 24px;
+    font-size: 1.1em;
+}
+
+.zone-title {
+    font-size: 1.1em;
+}
+
+/* Tracking panel */
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+}
+
+.card {
+    background-color: #fff;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 12px;
+}
+
+.card h3 {
+    margin: 0 0 8px;
+    font-size: 1.05em;
+}
+
+.card p {
+    margin: 4px 0;
+}
+
+.spaces {
+    font-size: 1.6em;
+    font-weight: bold;
+    color: #1d7a35;
+}
+
+.spaces.full {
+    color: #b3261e;
+}
+
+/* Catalogue */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: #fff;
+}
+
+th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid #e3e3e3;
+}
+
+th {
+    background-color: #eaeaea;
+}
+
+tr.tracked td {
+    background-color: #eef5fc;
+}
+
+.badge {
+    display: inline-block;
+    margin-right: 8px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background-color: #2f6db5;
+    color: #fff;
+    font-size: 0.85em;
 }

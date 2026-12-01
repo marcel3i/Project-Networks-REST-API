@@ -12,7 +12,8 @@ import java.util.List;
 // the browser what it is, as in the course WebSocket example:
 //   {"action": "zones",     "zones": [{"id": "NORTH", "name": "North"}, ...]}
 //   {"action": "zoneState", "zone": "NORTH", "catalogue": [parking...], "tracked": [parking...]}
-//   {"action": "error",     "message": "..."}
+//   {"action": "error",     "message": "..."}          an operation of this user was rejected
+//   {"action": "serviceUnavailable", "message": "..."} the data shown may be out of date
 // parking = {"id", "name", "zone", "capacity", "availableSpaces", "lastUpdated" (ISO-8601, UTC)}
 final class JsonMessages {
 
@@ -47,6 +48,15 @@ final class JsonMessages {
         return Json.createObjectBuilder()
                 .add("action", "error")
                 .add("message", message)
+                .build()
+                .toString();
+    }
+
+    // Not an error of the user, so it has its own action: the browser shows it until fresh data arrives
+    static String serviceUnavailable() {
+        return Json.createObjectBuilder()
+                .add("action", "serviceUnavailable")
+                .add("message", "Parking service unavailable, showing the last known data")
                 .build()
                 .toString();
     }

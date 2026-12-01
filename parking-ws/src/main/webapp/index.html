@@ -1,14 +1,48 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Parking tracker</title>
     <link rel="stylesheet" type="text/css" href="style.css">
 </head>
 <body>
     <div class="wrapper">
-        <h1>Parking tracker</h1>
-        <p>Connection: <span id="connection_status">connecting...</span></p>
+        <header>
+            <h1>Parking tracker</h1>
+            <p class="status">Connection: <span id="connection_status">connecting...</span></p>
+        </header>
+
+        <!-- The REST service could not be reached: shown until fresh data arrives -->
+        <div id="service_banner" class="banner warning" hidden></div>
+        <!-- An operation of this user was rejected by the server: shown for a few seconds -->
+        <div id="error_banner" class="banner" hidden></div>
+
+        <!-- Step 1: choose a zone. No parking data is received before this. -->
+        <section id="zone_selection">
+            <h2>Choose your zone</h2>
+            <p id="zones_waiting">Waiting for the list of zones...</p>
+            <div id="zone_buttons" class="zone-buttons"></div>
+        </section>
+
+        <!-- Step 2: the zone's catalogue and its shared tracking panel -->
+        <section id="zone_view" hidden>
+            <p class="zone-title">Zone: <strong id="zone_name"></strong>
+                <span class="hint">(reload the page to choose another zone)</span></p>
+
+            <h2>Tracking panel <span class="hint">shared by everyone in this zone</span></h2>
+            <p id="panel_empty" class="hint">No parkings tracked in this zone yet.</p>
+            <div id="panel_cards" class="cards"></div>
+
+            <h2>Catalogue</h2>
+            <table>
+                <thead>
+                    <tr><th>Name</th><th>Capacity</th><th>Available</th><th>Tracking</th></tr>
+                </thead>
+                <tbody id="catalogue_rows"></tbody>
+            </table>
+            <p id="catalogue_empty" class="hint" hidden>There are no parkings in this zone.</p>
+        </section>
     </div>
 
     <!-- Loaded last so the DOM elements already exist -->

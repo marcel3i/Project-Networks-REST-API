@@ -62,7 +62,7 @@ public final class WebSocketZoneNotifier implements ZoneStatePublisher {
 
     @Override
     public void publishCatalogUnavailable() {
-        String message = JsonMessages.error("Parking service unavailable, showing the last known data");
+        String message = JsonMessages.serviceUnavailable();
         for (Session session : sessionsWithoutZone) {
             send(session, message);
         }

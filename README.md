@@ -145,7 +145,8 @@ Timestamps are `Instant`s in UTC, serialised as ISO-8601 (`2026-12-01T10:00:05Z`
 |---|---|
 | `{"action": "zones", "zones": [...]}` | users who have not chosen a zone yet |
 | `{"action": "zoneState", "zone": ..., "catalogue": [...], "tracked": [...]}` | every user of the zone, after every poll and every change of its panel |
-| `{"action": "error", "message": ...}` | every user when the REST service is unavailable |
+| `{"action": "serviceUnavailable", "message": ...}` | every user when the REST service is unavailable |
+| `{"action": "error", "message": ...}` | only the sender of a rejected message (see below) |
 
 The whole state of the zone is sent every time instead of differences: messages stay simple, and a browser can never drift away from the server state. A session's basic remote does not allow two sends at the same time, and both the poller thread and the WebSocket threads send messages, so sends are synchronized per session. A session that cannot receive is dropped, so one broken browser never stops the others.
 
@@ -164,3 +165,14 @@ The whole state of the zone is sent every time instead of differences: messages 
 - **The zone is stored in the session** (`session.getUserProperties()`), on the server. The browser never says which zone an operation is for, so it cannot act on another zone.
 - **Invalid messages** (not JSON, unknown action, missing or wrongly typed field, parking of another zone, second `selectZone`...) get an `error` message back to their sender only. The connection stays open and nobody else notices. An unexpected exception is logged and reported to the sender as `Internal error`, again without affecting the others.
 - **Closing a connection** only removes the session; the zone's panel stays as it is.
+
+### Web interface (WebSocket application)
+
+`index.html`, `style.css` and `websocket.js` in plain HTML, CSS and JavaScript, as in the course WebSocket example, without frameworks.
+
+- **The browser talks only to the WebSocket application.** It never calls the REST service, never knows the token and never polls: every change arrives through the socket.
+- **The WebSocket address comes from the page itself** (`window.location`), so the same files work on any machine and port. The course example hard-codes `ws://localhost:8080/...`.
+- **Two steps:** zone buttons (from the `zones` message), then the zone view: the shared tracking panel (name, capacity, available spaces, last update in the browser's local time) and the catalogue, where tracked parkings are marked and have *Untrack* instead of *Track*.
+- **The view is rebuilt from every `zoneState`.** A click only sends `track`/`untrack`; the page changes when the server's new state arrives, at the same moment for every user of the zone.
+- **Two kinds of notices:** a rejected operation (`error`) is shown in red for 5 seconds; `serviceUnavailable` is shown in yellow until fresh data (`zoneState`) arrives. They are separate messages because they mean different things: a mistake of this user, or old data for everybody.
+- **Text is inserted with `textContent`, never `innerHTML`** (deviation from the course example): a parking name created in Postman is always shown as text and can never run as HTML or a script (XSS).
