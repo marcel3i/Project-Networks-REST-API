@@ -128,3 +128,23 @@ Timestamps are `Instant`s in UTC, serialised as ISO-8601 (`2026-12-01T10:00:05Z`
 - **REST service unavailable:** the last catalogue and panels are kept, users are warned, and the next cycle tries again. Zones that could not be read at start-up are also retried.
 - **Concurrency:** the poller thread and many WebSocket threads use the same service. The catalogue is an immutable map swapped through a `volatile` field after each poll, so readers always see one complete catalogue. Each panel change, together with building and publishing the new zone state, runs under that panel's lock, so the states of a zone reach the browsers in the same order as the changes.
 - **Ports:** the application layer talks to the REST service through `ParkingCatalogClient` and to the browsers through `ZoneStatePublisher`. Both are interfaces, so `TrackingService` is unit-tested with a fake catalogue and a recording publisher, without a network.
+
+### Polling the REST service (WebSocket application)
+
+- **One poller for the whole application** (`CatalogPoller`, a single-thread `ScheduledExecutorService`): one `GET /api/parkings` per interval, whatever the number of connected users. Zones are read once (`GET /api/zones`) and retried only if that failed. User actions are checked against the last catalogue, so they never cause REST requests either. Browsers never poll; they receive changes through their WebSocket.
+- **Interval, address, token and timeout are configurable** (`polling.interval.seconds`, `rest.base-url`, `rest.token`, `rest.timeout.seconds`) with the same two-layer configuration as the REST service.
+- **Fixed delay, first poll at start-up:** the next poll is planned when the previous one has finished, so a slow REST service never causes polls to pile up; the first users already see data.
+- **`java.net.http.HttpClient`** (part of the JDK) with a timeout on every request, so a REST service that hangs cannot block the poller. The JSON answers are read with JSON-P (`Json.createReader`), the same API that builds the WebSocket messages.
+- **Every failure becomes `CatalogUnavailableException`**: the service cannot be reached, it answers with a status other than 200 (e.g. 401 for a wrong token, logged as `answered HTTP 401`), or the answer cannot be parsed. The application keeps the last data and warns the users (see above).
+
+### Messages to the browsers (WebSocket application)
+
+`WebSocketZoneNotifier` keeps the open sessions grouped by zone (sessions without a zone are kept apart) and implements the application's `ZoneStatePublisher`. Messages are JSON built with JSON-P, each with an `action` field as in the course WebSocket example:
+
+| Message | Sent to |
+|---|---|
+| `{"action": "zones", "zones": [...]}` | users who have not chosen a zone yet |
+| `{"action": "zoneState", "zone": ..., "catalogue": [...], "tracked": [...]}` | every user of the zone, after every poll and every change of its panel |
+| `{"action": "error", "message": ...}` | every user when the REST service is unavailable |
+
+The whole state of the zone is sent every time instead of differences: messages stay simple, and a browser can never drift away from the server state. A session's basic remote does not allow two sends at the same time, and both the poller thread and the WebSocket threads send messages, so sends are synchronized per session. A session that cannot receive is dropped, so one broken browser never stops the others.
