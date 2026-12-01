@@ -148,3 +148,19 @@ Timestamps are `Instant`s in UTC, serialised as ISO-8601 (`2026-12-01T10:00:05Z`
 | `{"action": "error", "message": ...}` | every user when the REST service is unavailable |
 
 The whole state of the zone is sent every time instead of differences: messages stay simple, and a browser can never drift away from the server state. A session's basic remote does not allow two sends at the same time, and both the poller thread and the WebSocket threads send messages, so sends are synchronized per session. A session that cannot receive is dropped, so one broken browser never stops the others.
+
+### Messages from the browsers (WebSocket application)
+
+`ParkingWebSocketEndpoint` (`/parking-ws/actions`) reads JSON messages with an `action` field, as in the course WebSocket example:
+
+| Message | Rule |
+|---|---|
+| `{"action": "selectZone", "zone": "NORTH"}` | once per connection; to change zone the user reloads the page (allowed by the assignment) |
+| `{"action": "track", "parkingId": 3}` | only after `selectZone`, only for a parking of that zone |
+| `{"action": "untrack", "parkingId": 3}` | same rules |
+
+- **Before a zone is chosen** the user receives only the list of zones: no parking data, and `track`/`untrack` are rejected.
+- **After `selectZone`** the session joins the zone and immediately receives the zone's current state; from then on it receives every state of that zone.
+- **The zone is stored in the session** (`session.getUserProperties()`), on the server. The browser never says which zone an operation is for, so it cannot act on another zone.
+- **Invalid messages** (not JSON, unknown action, missing or wrongly typed field, parking of another zone, second `selectZone`...) get an `error` message back to their sender only. The connection stays open and nobody else notices. An unexpected exception is logged and reported to the sender as `Internal error`, again without affecting the others.
+- **Closing a connection** only removes the session; the zone's panel stays as it is.
