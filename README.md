@@ -103,17 +103,31 @@ Example: the REST service runs on machine **A** (`192.168.1.20`), the WebSocket 
    rest.base-url=http://192.168.1.20:8080/parking-rest/api
    rest.token=our-lab-token
    ```
-3. **Firewall**: allow the incoming port on each machine (Windows, command prompt as administrator; the network should be marked *Private*):
+3. **Firewall**: allow the incoming port on each machine (Windows, command prompt as administrator; the rules apply to every network profile, *Public* included):
    ```bat
    netsh advfirewall firewall add rule name="Tomcat parking-rest 8080" dir=in action=allow protocol=TCP localport=8080
    netsh advfirewall firewall add rule name="Tomcat parking-ws 8081" dir=in action=allow protocol=TCP localport=8081
    ```
    Machine A needs 8080 (for machine B and Postman), machine B needs 8081 (for the browsers).
-4. Start (or restart) both Tomcats. The configuration is read when the application starts.
+4. Start (or restart) both Tomcats. The configuration is read only when the application starts, so after editing a `conf/` file restart that Tomcat (or redeploy the WAR) and reload the open browser pages. The order does not matter: if the REST service is not up yet, the WebSocket application retries every interval.
 5. **Browsers** on any machine: `http://192.168.1.30:8081/parking-ws/`
 6. **Postman**: set the collection variables `baseUrl` = `http://192.168.1.20:8080/parking-rest/api` and `token` = `our-lab-token`.
 
+#### Check that it works
+
+| Where | What to look for |
+|---|---|
+| Machine A, `tomcat-rest/logs/catalina.<date>.log` | `Configuration overridden by ...parking-rest.properties` (only if the file was created) and `Availability simulation started` |
+| Machine B, `tomcat-ws/logs/catalina.<date>.log` | `Configuration overridden by ...parking-ws.properties`, `Catalogue polling started`, and **no** `Parking service unavailable` afterwards |
+| Machine A, `tomcat-rest/logs/localhost_access_log.<date>.txt` | `GET /parking-rest/api/parkings ... 200` from **machine B's IP**, once per polling interval |
+| Postman on any machine | *List parkings* → 200; with the old token → 401 |
+| Browsers | zone buttons appear; *Track* in one browser shows up in the other browsers of the same zone |
+
 **Troubleshooting:** the WebSocket application logs every failed poll with its cause in `tomcat-ws/logs/catalina.<date>.log`, and browsers show *Parking service unavailable*. `answered HTTP 401` means the two tokens differ; `Cannot reach ...` means a wrong address or a closed port on machine A.
+
+#### Rehearsal on one machine
+
+The same procedure can be checked on a single computer by using its network IP instead of `localhost` (e.g. `192.168.1.15`, from `ipconfig`): create both `conf/` files as in steps 1–2 with that IP and a new token, restart both applications, and use `http://192.168.1.15:8081/parking-ws/` and Postman with the same IP and token. The access log then shows the polls coming from `192.168.1.15` instead of `127.0.0.1`, and a token that differs between the two files shows the 401 case. Traffic to a machine's own IP does not pass the firewall, so step 3 can only be checked from a second device (e.g. a phone on the same network opening the web interface). Delete both `conf/` files and restart to return to the defaults.
 
 ## Configuration
 
