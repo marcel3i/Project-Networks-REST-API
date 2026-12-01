@@ -2,14 +2,192 @@
 
 Práctica 2 – WebSockets + REST API (Arquitecturas para Aplicaciones en Red, URV 2026-2027).
 
-Two independent Java web applications, each deployed on its own Apache Tomcat 10.1 instance:
+## Authors
 
-| Application | Role |
+| Name | Email |
 |---|---|
-| `parking-rest` | REST service (Jersey / JAX-RS): the parking catalogue, application token check, availability changes every 5 s |
-| `parking-ws` | WebSocket web application: zone selection, tracking panels shared per zone, polls the REST service and pushes updates to browsers |
+| Marceli Kitlowski | `<email>` |
 
-> Deployment and configuration instructions will be added when both applications are complete.
+## Architecture overview
+
+Two independent Java web applications, each deployed on its own Apache Tomcat 10.1 instance (they can run on different machines):
+
+```text
+              Postman (administrator)
+                   │  GET / POST / DELETE + Bearer token
+                   ▼
+┌─────────────────────────────────────┐
+│ parking-rest        (Tomcat :8080)  │  owns the parking data
+│ • parking catalogue (REST, JSON)    │
+│ • availability changes every 5 s    │
+│ • checks the application token      │
+└─────────────────────────────────────┘
+                   ▲
+                   │  every N s: GET /api/parkings + Bearer token
+                   │  (one request per interval, whatever the number of users)
+┌─────────────────────────────────────┐
+│ parking-ws          (Tomcat :8081)  │  serves the users
+│ • the only client that knows token  │
+│ • last copy of the catalogue        │
+│ • tracking panels shared per zone   │
+│ • pushes every change to browsers   │
+└─────────────────────────────────────┘
+                   ▲  WebSocket (JSON messages, push)
+         ┌─────────┼─────────┐
+     browser    browser    browser
+     (NORTH)    (NORTH)    (SOUTH)
+```
+
+| | `parking-rest` | `parking-ws` |
+|---|---|---|
+| Role | source of truth for parkings | application for the users |
+| Talks to | Postman and `parking-ws` (HTTP) | `parking-rest` (HTTP) and browsers (WebSocket) |
+| Stores | zones and parkings | tracking panels (parking IDs per zone) and the last catalogue |
+| Technology | Jersey 3.1 (JAX-RS), JSON-B | Jakarta WebSocket, JSON-P, `java.net.http.HttpClient` |
+
+The browser never talks to the REST service, so the token never reaches it and no CORS is needed. Both applications have the layered organisation from class (see [Design decisions](#design-decisions)).
+
+## Repository contents
+
+| Path | Contents |
+|---|---|
+| `parking-rest/` | REST service: Maven project, sources, unit tests, `target/parking-rest.war` after the build |
+| `parking-ws/` | WebSocket application: Maven project, sources, unit tests, web interface, `target/parking-ws.war` after the build |
+| `postman/parking-rest.postman_collection.json` | requests and tests for every REST operation |
+| `README.md` | this file: authors, deployment, configuration, design decisions |
+
+## Requirements
+
+- Java 17 (JDK, `JAVA_HOME` set)
+- Apache Tomcat 10.1.x, **one instance per application**
+- Maven 3.9 (only to rebuild; the WAR files are included in the submission)
+- Postman (to create and delete parkings)
+
+## Build
+
+```bash
+cd parking-rest && mvn clean package     # -> parking-rest/target/parking-rest.war (13 unit tests)
+cd parking-ws   && mvn clean package     # -> parking-ws/target/parking-ws.war     (10 unit tests)
+```
+
+## Deployment
+
+### Two Tomcat instances
+
+Unzip Tomcat 10.1 twice (e.g. `tomcat-rest` and `tomcat-ws`). Each instance needs its own ports in `conf/server.xml`:
+
+| Instance | HTTP `<Connector port>` | `<Server port>` (shutdown) | Deploy |
+|---|---|---|---|
+| `tomcat-rest` | 8080 (default) | 8005 (default) | copy `parking-rest.war` to `webapps/` |
+| `tomcat-ws` | **8081** | **8006** | copy `parking-ws.war` to `webapps/` |
+
+Start each instance with `bin\startup.bat` (Windows) or `bin/startup.sh`. When the deployment has finished, `logs/catalina.<date>.log` shows `Availability simulation started` (REST) or `Catalogue polling started` (WebSocket).
+
+### Everything on one machine
+
+No configuration is needed: the defaults packed in the WARs point to `localhost` and share the same token.
+
+- Web interface: `http://localhost:8081/parking-ws/`
+- REST API (Postman): `http://localhost:8080/parking-rest/api`
+
+### Several machines
+
+Example: the REST service runs on machine **A** (`192.168.1.20`), the WebSocket application on machine **B** (`192.168.1.30`). Find each IP with `ipconfig` (Windows) or `ip addr` (Linux).
+
+1. **Machine A** (optional, to use a token other than the default): create `tomcat-rest/conf/parking-rest.properties`:
+   ```properties
+   api.token=our-lab-token
+   ```
+2. **Machine B**: create `tomcat-ws/conf/parking-ws.properties` with the address of machine A and the same token:
+   ```properties
+   rest.base-url=http://192.168.1.20:8080/parking-rest/api
+   rest.token=our-lab-token
+   ```
+3. **Firewall**: allow the incoming port on each machine (Windows, command prompt as administrator; the network should be marked *Private*):
+   ```bat
+   netsh advfirewall firewall add rule name="Tomcat parking-rest 8080" dir=in action=allow protocol=TCP localport=8080
+   netsh advfirewall firewall add rule name="Tomcat parking-ws 8081" dir=in action=allow protocol=TCP localport=8081
+   ```
+   Machine A needs 8080 (for machine B and Postman), machine B needs 8081 (for the browsers).
+4. Start (or restart) both Tomcats. The configuration is read when the application starts.
+5. **Browsers** on any machine: `http://192.168.1.30:8081/parking-ws/`
+6. **Postman**: set the collection variables `baseUrl` = `http://192.168.1.20:8080/parking-rest/api` and `token` = `our-lab-token`.
+
+**Troubleshooting:** the WebSocket application logs every failed poll with its cause in `tomcat-ws/logs/catalina.<date>.log`, and browsers show *Parking service unavailable*. `answered HTTP 401` means the two tokens differ; `Cannot reach ...` means a wrong address or a closed port on machine A.
+
+## Configuration
+
+Defaults live in `src/main/resources/application.properties` inside each WAR. A file with the same keys in the `conf/` folder of the Tomcat instance overrides them; it survives redeployments and needs no rebuild. A missing or invalid value stops the deployment with a message in `logs/localhost.<date>.log`.
+
+| Application | Override file | Key | Default | Meaning |
+|---|---|---|---|---|
+| `parking-rest` | `conf/parking-rest.properties` | `api.token` | `parking-demo-token-2026` | token every API request must send |
+| `parking-ws` | `conf/parking-ws.properties` | `rest.base-url` | `http://localhost:8080/parking-rest/api` | address of the REST API |
+| | | `rest.token` | `parking-demo-token-2026` | must equal `api.token` of the REST service |
+| | | `polling.interval.seconds` | `5` | seconds between polls (5–10 recommended) |
+| | | `rest.timeout.seconds` | `3` | how long a poll waits for the REST service |
+
+The availability simulation period (5 s) is fixed by the assignment and is not configurable.
+
+## REST API
+
+Base URL `http://<host>:8080/parking-rest/api`. Every request needs `Authorization: Bearer <token>`. Bodies are JSON.
+
+| Method and path | Body | Success |
+|---|---|---|
+| `GET /zones` | – | `200` `[{"id": "NORTH", "name": "North"}, ...]` |
+| `GET /parkings` | – | `200` list of parkings |
+| `GET /parkings/{id}` | – | `200` one parking |
+| `POST /parkings` | `{"name": "Port", "zone": "SOUTH", "capacity": 250}` | `201` the new parking, `Location: .../parkings/{id}` |
+| `DELETE /parkings/{id}` | – | `204` |
+
+Parking: `{"id": 8, "name": "Port", "zone": "SOUTH", "capacity": 250, "availableSpaces": 243, "lastUpdated": "2026-12-01T17:51:29Z"}`. Zones are predefined (`NORTH`, `CENTER`, `SOUTH`) and read-only; at start-up each zone has three parkings.
+
+Every error has the body `{"error": "<reason>"}`:
+
+| Situation | Status | Handled by |
+|---|---|---|
+| missing or wrong token (any path, any method) | 401 + `WWW-Authenticate: Bearer` | `ApiTokenFilter` |
+| blank name, capacity ≤ 0, unknown zone | 400 | `InvalidParkingMapper` |
+| capacity missing or not a whole number (`12.5`) | 400 | `BadRequestException` in the controller → `WebApplicationExceptionMapper` |
+| broken JSON, `"capacity": "abc"` | 400 | `InvalidRequestBodyMapper` |
+| parking ID that does not exist | 404 | `ParkingNotFoundMapper` |
+| unknown path, ID not a number | 404 | `WebApplicationExceptionMapper` |
+| wrong method (e.g. `PUT`) | 405 | `WebApplicationExceptionMapper` |
+| body not `application/json` | 415 | `WebApplicationExceptionMapper` |
+| unexpected server error | 500 (details only in the log) | `UnexpectedErrorMapper` |
+
+## WebSocket application
+
+Open `http://<host>:8081/parking-ws/`, choose a zone, then track and untrack parkings. The WebSocket endpoint is `ws://<host>:8081/parking-ws/actions`; its messages are described in [Messages from the browsers](#messages-from-the-browsers-websocket-application) and [Messages to the browsers](#messages-to-the-browsers-websocket-application).
+
+## Testing
+
+- **Unit tests (JUnit 5)**, run by `mvn package`: domain rules, services, repository and availability simulation (REST, 13 tests); tracking rules and parsing of the REST answers (WebSocket, 10 tests).
+- **Postman**: import `postman/parking-rest.postman_collection.json`, set `baseUrl` and `token`, then *Run collection*: 23 requests covering 200/201/204/400/401/404/405/415.
+- **Manual checks** used during development:
+  - two browser tabs in the same zone and one in another zone: *Track* in one tab appears in the other tab of the same zone only; tracking the same parking twice gives no duplicate;
+  - a new tab in a zone shows the shared panel immediately; closing tabs does not change it;
+  - `POST`/`DELETE` in Postman: the parking appears in / disappears from the catalogue and the panels in the next poll cycle;
+  - `tomcat-rest/logs/localhost_access_log.<date>.txt` shows the same number of `GET /parking-rest/api/parkings` per minute with one browser or with five;
+  - a hand-written message in the browser console (`socket.send(...)` with a parking of another zone, or invalid JSON) gets an error in that tab only;
+  - a wrong token or a stopped REST service shows *Parking service unavailable* in every browser, and the last data stays on screen.
+
+## Known limitations
+
+- **Data lives in memory** (allowed by the assignment): restarting `parking-rest` restores the initial nine parkings, and restarting `parking-ws` empties the panels.
+- **Plain HTTP and WebSocket (`ws://`)**: the token travels unencrypted between the two applications. That is acceptable in the lab network; a real deployment would use HTTPS and `wss://`.
+- **One instance of each application**: panels are kept in the memory of one `parking-ws` instance and are not shared between several instances.
+- **Zones are read once** from the REST service (they are predefined); a new zone would need a restart of `parking-ws`.
+- **Messages to one zone are sent one after another**: a browser that stops reading can delay its zone until Tomcat's send timeout drops it. Other zones are not affected.
+
+## Submission
+
+Build both projects (see [Build](#build)) so that the WAR files are in `target/`, then create `Prac2_KitlowskiJaroszek.zip` with the two application folders, the Postman collection and this file. From the repository root (the `tar` included in Windows 10/11, which writes portable `/` paths):
+
+```bat
+tar -a -cf Prac2_KitlowskiJaroszek.zip parking-rest parking-ws postman README.md
+```
 
 ## Design decisions
 
