@@ -118,3 +118,13 @@ Timestamps are `Instant`s in UTC, serialised as ISO-8601 (`2026-12-01T10:00:05Z`
 - **Collection variables** `baseUrl` and `token`: on another machine only these two values change.
 - **Bearer auth on the collection**, inherited by every request; the *Authentication* folder overrides it to check the 401 answers.
 - **Tests on every request** (expected status, `Location` header, spaces within capacity, `WWW-Authenticate`), plus one collection-level test that every error has the `{"error": "..."}` body. The whole collection can be run with the *Collection Runner*: *Parkings* registers a parking, reads it, deletes it and checks it is gone.
+
+### Shared tracking panels (WebSocket application)
+
+- **One panel per zone**, created on first use (`computeIfAbsent`) and kept in memory for the life of the application, so users disconnecting never change it. The panel stores only parking IDs in a `LinkedHashSet`: tracking the same parking twice cannot create a duplicate, and the panel keeps the order in which parkings were added.
+- **Parking data comes from the last poll.** The panel shows the current data of each tracked parking from the latest catalogue, so tracked parkings update with every poll.
+- **The server checks every operation** against the catalogue of the last poll: the zone must exist, and the parking must exist and belong to the user's zone. A modified browser cannot change another zone's panel, and user actions never cause extra REST requests.
+- **Deleted parkings** disappear from the catalogue and from every panel in the next poll cycle (`retainAll`); new parkings appear in the catalogue in the next cycle.
+- **REST service unavailable:** the last catalogue and panels are kept, users are warned, and the next cycle tries again. Zones that could not be read at start-up are also retried.
+- **Concurrency:** the poller thread and many WebSocket threads use the same service. The catalogue is an immutable map swapped through a `volatile` field after each poll, so readers always see one complete catalogue. Each panel change, together with building and publishing the new zone state, runs under that panel's lock, so the states of a zone reach the browsers in the same order as the changes.
+- **Ports:** the application layer talks to the REST service through `ParkingCatalogClient` and to the browsers through `ZoneStatePublisher`. Both are interfaces, so `TrackingService` is unit-tested with a fake catalogue and a recording publisher, without a network.
