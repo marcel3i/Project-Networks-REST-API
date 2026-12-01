@@ -55,9 +55,26 @@ The repository uses a `ConcurrentHashMap` and an `AtomicLong` for IDs. Updates u
 
 Services throw domain/application exceptions and know nothing about HTTP. The presentation layer turns them into responses with JAX-RS `ExceptionMapper`s, always with a JSON body `{"error": "..."}`:
 
-| Exception | Status |
-|---|---|
-| `ParkingNotFoundException` | 404 Not Found |
+| Exception | Status | Example |
+|---|---|---|
+| `InvalidParkingException` | 400 Bad Request | blank name, capacity not positive, unknown zone |
+| `ProcessingException` (body cannot be read) | 400 Bad Request | broken JSON, `"capacity": "abc"` |
+| `ParkingNotFoundException` | 404 Not Found | `GET /api/parkings/42` |
+| `WebApplicationException` (raised by Jersey) | its own status | 404 unknown path, 405 wrong method, 415 not JSON |
+| any other `Exception` | 500 Internal Server Error | a bug; details go to the server log only |
+
+Jersey always picks the most specific mapper, so the catch-all 500 mapper never hides the others.
+
+### Request validation in two places
+
+- **Shape of the request** (presentation): body present, `capacity` present and a whole number. `capacity` is read as `BigDecimal`, because an `int` field would silently turn `12.5` into `12` and a missing value into `0`.
+- **Business rules** (domain): name not blank, capacity positive, zone exists.
+
+`POST` answers `201 Created` with a `Location` header pointing to the new resource, and `DELETE` answers `204 No Content`, as recommended for REST in class.
+
+### `web.xml` version
+
+The course example declares `version="10"` (the Jakarta EE version), which Tomcat reports as unknown. Tomcat 10.1 implements Servlet 6.0, so both applications declare `version="6.0"` with the matching schema.
 
 ### Testable time
 
