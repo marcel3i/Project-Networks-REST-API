@@ -34,7 +34,7 @@ public final class AppConfig {
         return new AppConfig(properties);
     }
 
-    // A missing value is a deployment mistake, so we stop instead of guessing a default
+    // A missing value is a deployment mistake, so the application stops instead of guessing a default
     public String getRequired(String key) {
         String value = properties.getProperty(key);
         if (value == null || value.isBlank()) {

@@ -9,7 +9,7 @@ import jakarta.json.JsonArrayBuilder;
 import java.util.List;
 
 // Builds the JSON messages sent to the browsers. Every message has an "action" field that tells
-// the browser what it is, as in the course WebSocket example:
+// the browser what it is:
 //   {"action": "zones",     "zones": [{"id": "NORTH", "name": "North"}, ...]}
 //   {"action": "zoneState", "zone": "NORTH", "catalogue": [parking...], "tracked": [parking...]}
 //   {"action": "error",     "message": "..."}          an operation of this user was rejected

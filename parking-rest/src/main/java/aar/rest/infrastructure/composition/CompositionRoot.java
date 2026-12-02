@@ -29,7 +29,7 @@ public final class CompositionRoot {
     private static final AppConfig config = AppConfig.load("parking-rest.properties");
     private static final String apiToken = config.getRequired("api.token");
 
-    // Ticks in whole seconds, so timestamps in the JSON stay short: 2026-12-01T10:00:05Z
+    // Ticks in whole seconds, so timestamps in the JSON stay short
     private static final Clock clock = Clock.tickSeconds(ZoneOffset.UTC);
 
     private static final ZoneRepository zoneRepository = new InMemoryZoneRepository(PREDEFINED_ZONES);
@@ -39,7 +39,7 @@ public final class CompositionRoot {
     private static final ParkingService parkingService =
             new ParkingService(parkingRepository, zoneRepository, clock);
 
-    // The assignment fixes the period: availability changes every 5 seconds
+    // Availability changes every 5 seconds
     private static final Duration SIMULATION_PERIOD = Duration.ofSeconds(5);
     private static final AvailabilityScheduler availabilityScheduler = new AvailabilityScheduler(
             new AvailabilitySimulator(parkingRepository, clock, new Random()), SIMULATION_PERIOD);
@@ -51,7 +51,7 @@ public final class CompositionRoot {
     private CompositionRoot() {
     }
 
-    // The assignment asks for at least two zones with three parkings each for testing
+    // At least two zones with three parkings each, for testing
     private static void initializeData() {
         parkingService.register("Campus Sescelades", "NORTH", 120);
         parkingService.register("Hospital Joan XXIII", "NORTH", 200);

@@ -24,7 +24,7 @@ import java.util.logging.Logger;
 // Connections to ws://host:port/parking-ws/actions. This is how information enters the application:
 // the endpoint reads the browser's message, calls TrackingService and reports problems to the sender.
 //
-// Messages from the browser (JSON, with an "action" field as in the course example):
+// Messages from the browser (JSON, with an "action" field):
 //   {"action": "selectZone", "zone": "NORTH"}   once per connection; reload the page to change zone
 //   {"action": "track",      "parkingId": 3}    only after selectZone, only parkings of that zone
 //   {"action": "untrack",    "parkingId": 3}

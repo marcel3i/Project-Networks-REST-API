@@ -47,7 +47,7 @@ public final class TrackingService {
     public void refreshCatalog() {
         Map<Long, Parking> fresh = new LinkedHashMap<>();
         try {
-            // Zones are predefined, so they are read once; if the REST service was down at start-up, we retry here
+            // Zones are predefined, so they are read once; if the REST service was down at start-up, they are retried here
             if (zones.isEmpty()) {
                 zones = List.copyOf(catalogClient.fetchZones());
                 publisher.publishZones(zones);

@@ -20,7 +20,7 @@ const catalogueEmpty = document.querySelector('#catalogue_empty');
 const zoneNames = new Map();
 
 // The address comes from the page itself, so the app works on any machine and port
-// (the course example hardcodes ws://localhost:8080/...)
+// (instead of a hardcoded ws://localhost:8080/...)
 const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
 const contextPath = window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/'));
 const socket = new WebSocket(protocol + '//' + window.location.host + contextPath + '/actions');
